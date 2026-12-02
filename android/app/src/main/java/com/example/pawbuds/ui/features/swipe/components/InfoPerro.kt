@@ -1,65 +1,73 @@
 package com.example.pawbuds.ui.features.swipe.components
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.pawbuds.domain.model.Dog
 import com.example.pawbuds.ui.components.ImageCarousel
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-
 
 @Composable
-fun ColumnScope.InfoPerro() {
-    //dummy array para simular diferentes perros
-    val listaPerros = listOf("Toby", "Max", "Luna")
-    var perroActualIndex by remember {mutableIntStateOf(0)}
+fun ColumnScope.InfoPerro(dogs: List<Dog>) {
+    if (dogs.isEmpty()) return
 
+    // Reinicia el índice a 0 automáticamente cada vez que cambia el candidato
+    var perroActualIndex by remember(dogs) { mutableIntStateOf(0) }
+    val perroActual = dogs[perroActualIndex]
+
+    val photosToShow = perroActual.photos.ifEmpty {
+        listOf("Foto 1 de ${perroActual.name}", "Foto 2 de ${perroActual.name}")
+    }
 
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column {
-            Text(text = "${listaPerros[perroActualIndex]}, 3", fontWeight = FontWeight.Bold, fontSize = 20.sp)
-            Text(text = "Características...", color = Color.Gray, fontSize = 14.sp)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "${perroActual.name}, ${perroActual.age} años",
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp
+            )
+            val detalles = listOfNotNull(
+                perroActual.breed,
+                perroActual.size.substringBefore(" "),
+                perroActual.energyLevel.substringBefore(" ")
+            ).joinToString(" · ")
+
+            Text(
+                text = detalles,
+                color = Color.Gray,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
 
-        // Botón temporal para simular el cambio de perro
-        if (listaPerros.size > 1) {
-            Button(onClick = {
-                perroActualIndex = (perroActualIndex + 1) % listaPerros.size
-            }) {
-                Text("Siguiente Perro")
+        if (dogs.size > 1) {
+            OutlinedButton(
+                onClick = { perroActualIndex = (perroActualIndex + 1) % dogs.size },
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+            ) {
+                Text("Perro ${perroActualIndex + 1}/${dogs.size}", fontSize = 12.sp)
             }
         }
     }
 
     Spacer(modifier = Modifier.height(8.dp))
 
-    // Carrusel de fotos del perro actual
     ImageCarousel(
-        //dummy array de fotos de perro
-        images = listOf("fotoPerro1", "fotoPerro2"),
-        modifier = Modifier.fillMaxWidth().weight(1f)
+        images = photosToShow,
+        modifier = Modifier
+            .fillMaxWidth()
+            .weight(1f)
     )
 }

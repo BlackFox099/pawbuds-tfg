@@ -11,6 +11,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.pawbuds.ui.features.auth.LoginScreen
 import com.example.pawbuds.ui.features.auth.RegisterScreen
+import com.example.pawbuds.ui.features.chat.detail.ChatDetailScreen
+import com.example.pawbuds.ui.features.chat.list.ChatListScreen
 import com.example.pawbuds.ui.features.profile.perro.DogViewModel
 import com.example.pawbuds.ui.features.profile.InfoPerroScreen
 import com.example.pawbuds.ui.features.profile.ProfileScreen
@@ -67,21 +69,30 @@ fun NavGraph(
         // Pantalla de Chats
         composable(route = Screen.ChatList.route) {
             ChatListScreen(
-                onChatClick = { chatId ->
-                    navController.navigate(Screen.ChatDetail.createRoute(chatId))
+                onNavigateToChatDetail = { matchId ->
+                    navController.navigate("chat_detail/$matchId")
                 },
-                onNavigateToSwipe = { navController.popBackStack() }
+                onNavigateToSwipe = {
+                    navController.navigate(Screen.Swipe.route) {
+                        launchSingleTop = true
+                    }
+                },
+                onNavigateToProfile = {
+                    navController.navigate(Screen.Profile.route) {
+                        launchSingleTop = true
+                    }
+                }
             )
         }
 
         // Chat individual
         composable(
-            route = Screen.ChatDetail.route,
-            arguments = listOf(navArgument("chatId") { type = NavType.StringType })
-        ) { backStackEntry ->
-            val chatId = backStackEntry.arguments?.getString("chatId") ?: ""
+            route = "chat_detail/{matchId}",
+            arguments = listOf(
+                navArgument("matchId") { type = NavType.StringType }
+            )
+        ) {
             ChatDetailScreen(
-                chatId = chatId,
                 onBackClick = { navController.popBackStack() }
             )
         }
