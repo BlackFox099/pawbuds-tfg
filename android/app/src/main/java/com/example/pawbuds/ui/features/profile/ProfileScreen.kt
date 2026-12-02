@@ -1,145 +1,189 @@
 package com.example.pawbuds.ui.features.profile
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import MyDogsSection
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Create
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavController
 import com.example.pawbuds.ui.components.BottomNavigation
-import com.example.pawbuds.ui.components.TopBar
-import com.example.pawbuds.ui.features.profile.components.DistanceSlider
-import com.example.pawbuds.ui.features.profile.components.PasswordEdit
-import com.example.pawbuds.ui.features.profile.components.PasswordFixed
-import com.example.pawbuds.ui.features.profile.components.ProfilePic
-import com.example.pawbuds.ui.features.profile.components.UsernameEdit
-import com.example.pawbuds.ui.features.profile.components.UsernameFixed
+import com.example.pawbuds.ui.components.FormDropdown
+import com.example.pawbuds.ui.features.profile.components.PhotoEditor
+
+// Importa aquí tu PhotoEditor desde el paquete donde lo tengas guardado
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
+    navController: NavController,
+    viewModel: ProfileViewModel = hiltViewModel(),
+    onNavigateToInfoPerro: (String?) -> Unit,
     onNavigateToSwipe: () -> Unit,
-    onNavigateToChatList: () -> Unit,
-    onNavigateToNotification: () -> Unit,
-    onNavigateToSettings: () -> Unit,
-    onNavigateToInfoDueno: () -> Unit, // Función para ir a la pantalla del Dueño
-    onNavigateToInfoPerro: () -> Unit,  // Función para ir a la pantalla del Perro
-    onNavigateToLogin: () -> Unit
+    onNavigateToChatList: () -> Unit
 ) {
-    var username by remember { mutableStateOf("Nombre de Usuario") }
-    var isEditingUsername by remember { mutableStateOf(false) }
-    var isEditingPassword by remember { mutableStateOf(false) }
+    val uiState by viewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    // Recarga el perfil y los perros al volver desde InfoPerroScreen
+    LaunchedEffect(Unit) {
+        viewModel.cargarPerfil()
+    }
+
+    // Muestra confirmación al guardar
+    LaunchedEffect(uiState.isSavedSuccess) {
+        if (uiState.isSavedSuccess) {
+            snackbarHostState.showSnackbar("Perfil guardado correctamente")
+            viewModel.resetSaveState()
+        }
+    }
+
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+        onResult = { uri ->
+            if (uri != null) viewModel.onAddPhoto(uri.toString())
+        }
+    )
 
     Scaffold(
         topBar = {
-            TopBar(
-                onNavigateToNotification = onNavigateToNotification,
-                onNavigateToSettings = onNavigateToSettings
-            )
-        },
-        bottomBar = {
+            TopAppBar(title = { Text("Mi Perfil") })
+        },bottomBar = {
             BottomNavigation(
                 currentScreen = "profile",
+                onNavigateToProfile = {},
                 onNavigateToSwipe = onNavigateToSwipe,
-                onNavigateToChatList = onNavigateToChatList,
-                onNavigateToProfile = { /* Ya estamos aquí */ }
-            )
-        }
+                onNavigateToChatList = onNavigateToChatList
+                ) // Usa la misma llamada que en Chats/Swipe
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+                .padding(horizontal = 16.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // --- FOTO DE PERFIL PRINCIPAL ---
-            ProfilePic()
+            Spacer(modifier = Modifier.height(4.dp))
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            if(isEditingUsername){
-                UsernameEdit(username = username,
-                    onUsernameChange = { username = it },
-                    onConfirmEdit = { isEditingUsername = false })
-            } else{
-                UsernameFixed(username = username,
-                    onEditingUsername = {isEditingUsername = true})
+            if (uiState.errorMessage != null) {
+                Text(
+                    text = uiState.errorMessage!!,
+                    color = MaterialTheme.colorScheme.error
+                )
             }
 
-            Spacer(modifier = Modifier.height(10.dp))
+            // --- BLOQUE DUEÑO ---
+            Text("Tus Fotos", fontWeight = FontWeight.Bold)
+            PhotoEditor(
+                photos = uiState.fotos,
+                onAddPhotoClick = {
+                    photoPickerLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                }
+            )
 
-            if(isEditingPassword){
-                PasswordEdit(
-                    onConfirmEdit = { oldPas, newPas1, newPas2 ->isEditingPassword = false })
-            } else{
-                PasswordFixed(onEditingPassword = {isEditingPassword = true})
-            }
+            HorizontalDivider()
 
-            Spacer(modifier = Modifier.height(40.dp))
+            OutlinedTextField(
+                value = uiState.nombre,
+                onValueChange = viewModel::onNombreChanged,
+                label = { Text("Tu Nombre *") },
+                modifier = Modifier.fillMaxWidth()
+            )
 
-            DistanceSlider()
+            OutlinedTextField(
+                value = uiState.edad,
+                onValueChange = viewModel::onEdadChanged,
+                label = { Text("Tu Edad *") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth()
+            )
 
-            Spacer(modifier = Modifier.height(40.dp))
+            FormDropdown(
+                label = "Tipo de paseo habitual *",
+                options = listOf("Alrededor de casa", "Parques cercanos", "Rutas largas / Campo", "Pipican"),
+                selectedOption = uiState.tipoPaseo,
+                onOptionSelected = viewModel::onTipoPaseoChanged
+            )
 
-            // --- BOTONES DE NAVEGACIÓN A SUB-PERFILES ---
+            HorizontalDivider()
+            Text(
+                text = "Detalles opcionales",
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary
+            )
 
-            // Botón: Info Dueño
-            ElevatedButton(
-                onClick = onNavigateToInfoDueno,
+            FormDropdown(
+                label = "Horario preferido",
+                options = listOf("Mañanas", "Mediodía", "Tardes", "Noches", "Fines de semana"),
+                selectedOption = uiState.horario,
+                onOptionSelected = viewModel::onHorarioChanged
+            )
+
+            FormDropdown(
+                label = "¿Sueles llevar chuches?",
+                options = listOf("Siempre", "A veces", "Nunca (consultar antes)"),
+                selectedOption = uiState.chuches,
+                onOptionSelected = viewModel::onChuchesChanged
+            )
+
+            FormDropdown(
+                label = "Estilo de paseo",
+                options = listOf("Tranquilo y charlando", "Deportivo / Paso rápido", "Soltarlos a jugar"),
+                selectedOption = uiState.estiloPaseo,
+                onOptionSelected = viewModel::onEstiloPaseoChanged
+            )
+
+            OutlinedTextField(
+                value = uiState.descripcion,
+                onValueChange = viewModel::onDescripcionChanged,
+                label = { Text("Información adicional (Opcional)") },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(60.dp),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Icon(Icons.Default.Person, contentDescription = "Info Dueño")
-                Spacer(modifier = Modifier.width(12.dp))
-                Text("Gestionar Info Dueño", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            }
+                    .height(100.dp),
+                maxLines = 4
+            )
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Botón: Info Perro
-            ElevatedButton(
-                onClick = onNavigateToInfoPerro,
+            Button(
+                onClick = viewModel::saveProfile,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(60.dp),
-                shape = MaterialTheme.shapes.medium
+                    .height(50.dp),
+                enabled = !uiState.isLoading
             ) {
-                Icon(Icons.Default.Star, contentDescription = "Info Perro")
-                Spacer(modifier = Modifier.width(12.dp))
-                Text("Gestionar Info Perro", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                if (uiState.isLoading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(24.dp),
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                } else {
+                    Text("Guardar Perfil")
+                }
             }
 
-            // Espacio flexible para empujar lo que quieras poner abajo del todo
-            Spacer(modifier = Modifier.weight(1f))
+            HorizontalDivider()
 
-            //Boton cerrar sesion
-            Button(onClick=onNavigateToLogin,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(60.dp)
-            ) {
-                Text("Cerrar Sesión", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            }
+            // --- BLOQUE PERROS ---
+            MyDogsSection(
+                dogs = uiState.dogs,
+                onDogClick = { dogId -> onNavigateToInfoPerro(dogId) },
+                onAddDogClick = { onNavigateToInfoPerro(null) }
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 }

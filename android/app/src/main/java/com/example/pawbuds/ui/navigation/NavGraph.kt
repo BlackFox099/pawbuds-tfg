@@ -3,6 +3,7 @@ package com.example.pawbuds.ui.navigation
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -10,9 +11,10 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.pawbuds.ui.features.auth.LoginScreen
 import com.example.pawbuds.ui.features.auth.RegisterScreen
-import com.example.pawbuds.ui.features.profile.InfoDuenoScreen
+import com.example.pawbuds.ui.features.profile.perro.DogViewModel
 import com.example.pawbuds.ui.features.profile.InfoPerroScreen
 import com.example.pawbuds.ui.features.profile.ProfileScreen
+import com.example.pawbuds.ui.features.profile.ProfileViewModel
 import com.example.pawbuds.ui.features.swipe.SwipeScreen
 
 @Composable
@@ -85,27 +87,38 @@ fun NavGraph(
         }
 
         composable(
-            route = Screen.InfoDueno.route){
-            InfoDuenoScreen(onBackClick = { navController.popBackStack() })
-        }
-
-        composable(
-            route = Screen.InfoPerro.route){
-            InfoPerroScreen(onBackClick = { navController.popBackStack() })
+            route = "info_perro?dogId={dogId}",
+            arguments = listOf(
+                navArgument("dogId") {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) {
+            val dogViewModel: DogViewModel = hiltViewModel()
+            InfoPerroScreen(
+                viewModel = dogViewModel,
+                onBackClick = { navController.popBackStack() }
+            )
         }
 
         // Pantalla de perfil
         composable(route = Screen.Profile.route) {
+            val profileViewModel: ProfileViewModel = hiltViewModel()
             ProfileScreen(
-                onNavigateToSwipe = { navController.navigate(Screen.Swipe.route) },
-                onNavigateToChatList = { navController.navigate(Screen.ChatList.route) },
-                onNavigateToNotification = { /* TODO: Ir a notificaciones */ },
-                onNavigateToSettings = { /* TODO: Ir a ajustes */ },
-                onNavigateToInfoDueno = {navController.navigate(Screen.InfoDueno.route)},
-                onNavigateToInfoPerro = {navController.navigate(Screen.InfoPerro.route)},
-                onNavigateToLogin = { navController.navigate(Screen.Login.route) {
-                    popUpTo(navController.graph.id) { inclusive = true }
-                } }
+                navController = navController,
+                viewModel = profileViewModel,
+                onNavigateToInfoPerro = { dogId ->
+                    if (dogId != null) {
+                        navController.navigate("info_perro?dogId=$dogId")
+                    } else {
+                        navController.navigate("info_perro")
+                    }
+                },
+                onNavigateToSwipe = {navController.navigate(Screen.Swipe.route)},
+                onNavigateToChatList = {navController.navigate(Screen.ChatList.route)
+                }
             )
         }
     }
